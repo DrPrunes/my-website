@@ -2,10 +2,704 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>My Future Website</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spot the Dot - Sudden Death</title>
+    <style>
+        :root {
+            --bg-color: #ffffff;
+            --ui-bg: #f8f9fa;
+            --border-color: #eaeaea;
+            --text-color: #333333;
+            --text-muted: #666666;
+            --overlay-bg: rgba(255, 255, 255, 0.95);
+            --primary-btn: #007aff;
+            --primary-btn-hover: #0056b3;
+            --save-btn: #ff9500;
+            --save-btn-hover: #e08200;
+            --sound-on-bg: #34c759;
+            --sound-on-hover: #2db34e;
+            --sound-off-bg: #ff3b30;
+            --sound-off-hover: #d73229;
+            --sudden-btn: #af52de;
+            --sudden-btn-hover: #8e38c1;
+        }
+
+        body.dark-mode {
+            --bg-color: #121212;
+            --ui-bg: #1e1e1e;
+            --border-color: #333333;
+            --text-color: #f0f0f0;
+            --text-muted: #aaaaaa;
+            --overlay-bg: rgba(18, 18, 18, 0.95);
+            --primary-btn: #0a84ff;
+            --primary-btn-hover: #409cff;
+            --save-btn: #ff9f0a;
+            --save-btn-hover: #d18107;
+            --sound-on-bg: #30d158;
+            --sound-on-hover: #28b84c;
+            --sound-off-bg: #ff453a;
+            --sound-off-hover: #d9382e;
+            --sudden-btn: #bf5af2;
+            --sudden-btn-hover: #9d3ad1;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        #ui-bar {
+            height: 50px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            background-color: var(--ui-bg);
+            border-bottom: 1px solid var(--border-color);
+            font-weight: 600;
+            z-index: 10;
+        }
+        #game-canvas {
+            flex: 1;
+            position: relative;
+            cursor: crosshair;
+            transition: filter 0.3s ease;
+        }
+        .dot {
+            position: absolute;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            width: 5px;
+            height: 5px;
+            animation: expand linear forwards, colorShift linear forwards;
+        }
+        @keyframes expand {
+            0% { width: 5px; height: 5px; }
+            100% { width: 130px; height: 130px; }
+        }
+        @keyframes colorShift {
+            0% { 
+                background-color: #34c759; 
+                box-shadow: 0 0 10px #34c759; 
+                opacity: 0.3; 
+            }
+            50% { 
+                background-color: #ff9500; 
+                box-shadow: 0 0 20px #ff9500; 
+                opacity: 0.7; 
+            }
+            100% { 
+                background-color: #ff3b30; 
+                box-shadow: 0 0 35px #ff3b30; 
+                opacity: 0.95; 
+            }
+        }
+
+        /* Particle Explosion Elements */
+        .particle {
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #ff3b30;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            animation: particleFly 0.5s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+        }
+        @keyframes particleFly {
+            0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.2); }
+        }
+
+        .exploding { animation: explode 0.5s ease-out forwards !important; }
+        @keyframes explode {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 1; box-shadow: 0 0 30px #ff3b30, 0 0 60px #ff9500; }
+            50% { transform: translate(-50%, -50%) scale(2.2); background-color: #ffcc00; opacity: 0.8; box-shadow: 0 0 80px #ffcc00, 0 0 120px #ff3b30; }
+            100% { transform: translate(-50%, -50%) scale(3.5); opacity: 0; }
+        }
+
+        .shrinking { animation: shrink 1.2s cubic-bezier(0.6, -0.28, 0.735, 0.045) forwards !important; }
+        @keyframes shrink {
+            0% { width: 130px; height: 130px; opacity: 0.95; background-color: #ff3b30; }
+            100% { width: 0px; height: 0px; opacity: 0; background-color: #5856d6; }
+        }
+
+        .shrink-blur { filter: blur(8px) grayscale(80%); }
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--overlay-bg);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+        }
+        h1 { margin-bottom: 5px; }
+        p { color: var(--text-muted); margin-bottom: 15px; max-width: 420px; text-align: center; line-height: 1.4; }
+        .controls-group { display: flex; gap: 15px; margin-bottom: 20px; align-items: center; }
+        .button-group { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+        select, input[type="text"] { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border-color); background-color: var(--ui-bg); color: var(--text-color); font-size: 14px; outline: none; }
+        
+        .action-btn {
+            width: 130px !important; min-width: 130px !important; max-width: 130px !important;
+            height: 42px !important; min-height: 42px !important; max-height: 42px !important;
+            box-sizing: border-box !important; flex-shrink: 0; padding: 0;
+            display: inline-flex; justify-content: center; align-items: center;
+            font-size: 13px; font-weight: bold; color: #ffffff !important;
+            background-color: var(--primary-btn); border: none; border-radius: 21px;
+            cursor: pointer; transition: background-color 0.2s, opacity 0.2s; text-align: center; white-space: nowrap;
+        }
+        .action-btn:hover { background-color: var(--primary-btn-hover); }
+        
+        #save-btn { background-color: var(--save-btn); }
+        #save-btn:hover { background-color: var(--save-btn-hover); }
+        
+        #sudden-btn { background-color: var(--sudden-btn) !important; }
+        #sudden-btn:hover { background-color: var(--sudden-btn-hover) !important; }
+
+        #sound-btn { background-color: var(--sound-on-bg) !important; color: #ffffff !important; }
+        #sound-btn:hover { background-color: var(--sound-on-hover) !important; }
+        #sound-btn.is-off { background-color: var(--sound-off-bg) !important; color: #ffffff !important; }
+        #sound-btn.is-off:hover { background-color: var(--sound-off-hover) !important; }
+
+        .toggle-btn { background: none; border: 1px solid var(--border-color); color: var(--text-color); padding: 6px 12px; font-size: 13px; border-radius: 15px; cursor: pointer; }
+        .toggle-btn:hover { background-color: var(--ui-bg); }
+        .leaderboard { width: 300px; margin-bottom: 20px; background: var(--ui-bg); border-radius: 10px; padding: 10px 15px; border: 1px solid var(--border-color); }
+        .leaderboard h3 { margin: 0 0 10px 0; font-size: 14px; text-align: center; }
+        .leaderboard ol { margin: 0; padding-left: 20px; font-size: 13px; }
+        .leaderboard li { margin-bottom: 4px; word-break: break-word; }
+        .initials-input-group { display: none; margin-bottom: 15px; flex-direction: column; align-items: center; gap: 8px; }
+        .penalty { animation: flashRed 0.2s ease-in-out; }
+        @keyframes flashRed { 0% { background-color: #ffcccc; } 100% { background-color: var(--bg-color); } }
+
+        /* Full Screen Flash Overlays */
+        #flash-overlay {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            display: none; justify-content: center; align-items: center;
+            z-index: 100; font-size: 72px; font-weight: 900; letter-spacing: 2px;
+            color: #ffffff; text-shadow: 0 0 20px rgba(0,0,0,0.8); text-align: center;
+        }
+        .flash-colors { animation: discoFlash 0.15s infinite; }
+        .flash-failed { animation: redFlash 0.2s infinite; background-color: #ff0000; }
+
+        @keyframes discoFlash {
+            0% { background-color: #ff0055; }
+            25% { background-color: #00e5ff; }
+            50% { background-color: #ffcc00; }
+            75% { background-color: #76ff03; }
+            100% { background-color: #d500f9; }
+        }
+        @keyframes redFlash {
+            0% { background-color: #ff0000; }
+            50% { background-color: #330000; }
+            100% { background-color: #ff0000; }
+        }
+    </style>
 </head>
 <body>
-    <h1>Hello World!</h1>
-    <p>This is my new website. Stay tuned for updates!</p>
+
+    <div id="flash-overlay"></div>
+
+    <div id="ui-bar">
+        <div>Round: <span id="round">0</span> / <span id="max-rounds">10</span></div>
+        <div>Dots Left: <span id="dots-left">0</span></div>
+        <div>Score: <span id="total-time">0</span> ms</div>
+        <button class="toggle-btn" onclick="toggleDarkMode()">🌓 Mode</button>
+    </div>
+
+    <div id="game-canvas">
+        <div id="overlay">
+            <h1 id="title">Spot the Dot</h1>
+            <p id="description">Click the dot before it's gone!<br>💥 <strong>Explosion:</strong> Particle blast (-3,000ms)<br>🌀 <strong>Shrink:</strong> Click while shrinking to preserve points!</p>
+            
+            <div class="controls-group">
+                <label for="difficulty">Difficulty:</label>
+                <select id="difficulty">
+                    <option value="easy">Easy</option>
+                    <option value="medium" selected>Medium</option>
+                    <option value="hard">Hard</option>
+                </select>
+            </div>
+
+            <div id="initials-group" class="initials-input-group">
+                <label for="player-initials"><strong>Enter Name (up to 15 chars):</strong></label>
+                <input type="text" id="player-initials" maxlength="15" placeholder="Player Name" style="text-align:center; width:220px;">
+            </div>
+
+            <div class="leaderboard">
+                <h3>🏆 Top 5 Leaderboard</h3>
+                <ol id="leaderboard-list">
+                    <li><em>No scores yet</em></li>
+                </ol>
+            </div>
+
+            <div class="button-group">
+                <button id="start-btn" class="action-btn" onclick="startGame('normal')">Standard Game</button>
+                <button id="sudden-btn" class="action-btn" onclick="startGame('sudden')">Sudden Death</button>
+                <button id="save-btn" class="action-btn" onclick="saveRecord()" style="display: none;">Save Record</button>
+                <button id="sound-btn" class="action-btn" onclick="toggleSound()">Sound ON</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        let isMuted = false;
+
+        function toggleSound() {
+            isMuted = !isMuted;
+            const soundBtn = document.getElementById('sound-btn');
+            if (isMuted) {
+                soundBtn.classList.add('is-off');
+                soundBtn.textContent = 'Sound OFF';
+            } else {
+                soundBtn.classList.remove('is-off');
+                soundBtn.textContent = 'Sound ON';
+            }
+        }
+        
+        function playSound(type) {
+            if (isMuted) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'hit') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.08);
+            } else if (type === 'miss') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(110, audioCtx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.15);
+            } else if (type === 'explode') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(30, audioCtx.currentTime + 0.45);
+                gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.45);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.45);
+            } else if (type === 'shrink') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(900, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + 1.2);
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1.2);
+                osc.start(); osc.stop(audioCtx.currentTime + 1.2);
+            }
+        }
+
+        const canvas = document.getElementById('game-canvas');
+        const roundEl = document.getElementById('round');
+        const maxRoundsEl = document.getElementById('max-rounds');
+        const dotsLeftEl = document.getElementById('dots-left');
+        const totalTimeEl = document.getElementById('total-time');
+        const overlay = document.getElementById('overlay');
+        const titleEl = document.getElementById('title');
+        const descEl = document.getElementById('description');
+        const diffSelect = document.getElementById('difficulty');
+        const leaderboardList = document.getElementById('leaderboard-list');
+        const initialsGroup = document.getElementById('initials-group');
+        const initialsInput = document.getElementById('player-initials');
+        const startBtn = document.getElementById('start-btn');
+        const saveBtn = document.getElementById('save-btn');
+        const flashOverlay = document.getElementById('flash-overlay');
+
+        let gameMode = 'normal';
+        let currentRound = 0;
+        let totalRounds = 10;
+        let totalTime = 0;
+        let activeDots = [];
+        let spawnLoopInterval = null;
+        let activeTimeouts = [];
+        let dotsRemainingInRound = 0;
+        let dotsSpawnedInRound = 0;
+        let isSpawningPending = false;
+
+        const roundConfigs = [
+            { dots: 10, speedMult: 1.0, maxSimultaneous: 1 }, // R1
+            { dots: 10, speedMult: 0.85, maxSimultaneous: 1 }, // R2
+            { dots: 10, speedMult: 0.80, maxSimultaneous: 2 }, // R3
+            { dots: 10, speedMult: 0.70, maxSimultaneous: 2 }, // R4
+            { dots: 12, speedMult: 0.65, maxSimultaneous: 2 }, // R5
+            { dots: 14, speedMult: 0.60, maxSimultaneous: 2 }, // R6
+            { dots: 16, speedMult: 0.55, maxSimultaneous: 2 }, // R7
+            { dots: 18, speedMult: 0.50, maxSimultaneous: 2 }, // R8
+            { dots: 20, speedMult: 0.45, maxSimultaneous: 3 }, // R9
+            { dots: 22, speedMult: 0.38, maxSimultaneous: 3 }  // R10
+        ];
+
+        const difficultySettings = {
+            easy: { baseDuration: 4.5, scaling: 0.85 },
+            medium: { baseDuration: 3.5, scaling: 0.75 },
+            hard: { baseDuration: 2.2, scaling: 0.65 }
+        };
+
+        function getLeaderboard() {
+            return JSON.parse(localStorage.getItem('spotTheDot_scores')) || [];
+        }
+
+        function updateLeaderboardUI() {
+            const scores = getLeaderboard();
+            leaderboardList.innerHTML = scores.length === 0 
+                ? '<li><em>No scores yet</em></li>' 
+                : scores.map(s => `<li><strong>${escapeHtml(s.initials)}</strong> - ${s.score} ms (${s.diff})</li>`).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function saveRecord() {
+            const name = (initialsInput.value.trim() || 'Anonymous').slice(0, 15);
+            const scores = getLeaderboard();
+            const diff = diffSelect.value;
+            
+            scores.push({ initials: name, score: totalTime, diff });
+            scores.sort((a, b) => a.score - b.score);
+            
+            localStorage.setItem('spotTheDot_scores', JSON.stringify(scores.slice(0, 5)));
+            
+            initialsGroup.style.display = 'none';
+            saveBtn.style.display = 'none';
+            initialsInput.value = '';
+            updateLeaderboardUI();
+        }
+
+        function startGame(mode) {
+            gameMode = mode;
+            currentRound = 0;
+            totalRounds = 10;
+            maxRoundsEl.textContent = totalRounds;
+            totalTime = mode === 'sudden' ? 2500 : 0;
+            
+            roundEl.textContent = '0';
+            totalTimeEl.textContent = totalTime;
+            overlay.style.display = 'none';
+            canvas.classList.remove('shrink-blur');
+            
+            nextRound();
+        }
+
+        function nextRound() {
+            clearCanvas();
+            if (currentRound >= totalRounds) {
+                endGame(true);
+                return;
+            }
+
+            currentRound++;
+            roundEl.textContent = currentRound;
+
+            if (gameMode === 'sudden') {
+                const config = roundConfigs[currentRound - 1];
+                dotsRemainingInRound = config.dots;
+                dotsSpawnedInRound = 0;
+                dotsLeftEl.textContent = dotsRemainingInRound;
+
+                if (currentRound > 1) {
+                    showGetReadyFlash(() => {
+                        startSuddenSpawning();
+                    });
+                } else {
+                    startSuddenSpawning();
+                }
+            } else {
+                dotsRemainingInRound = 1;
+                dotsLeftEl.textContent = "1";
+                const randomDelay = Math.floor(Math.random() * 2000) + 1000;
+                const t = setTimeout(spawnDot, randomDelay);
+                activeTimeouts.push(t);
+            }
+        }
+
+        function showGetReadyFlash(callback) {
+            flashOverlay.className = 'flash-colors';
+            flashOverlay.textContent = 'GET READY';
+            flashOverlay.style.display = 'flex';
+
+            const t = setTimeout(() => {
+                flashOverlay.style.display = 'none';
+                flashOverlay.className = '';
+                if (callback) callback();
+            }, 2000);
+            activeTimeouts.push(t);
+        }
+
+        function triggerFailureScreen() {
+            clearCanvas();
+            flashOverlay.className = 'flash-failed';
+            flashOverlay.textContent = 'FAILED';
+            flashOverlay.style.display = 'flex';
+
+            const t = setTimeout(() => {
+                flashOverlay.style.display = 'none';
+                flashOverlay.className = '';
+                endGame(false);
+            }, 2500);
+            activeTimeouts.push(t);
+        }
+
+        function checkScoreSafety() {
+            if (gameMode === 'sudden' && totalTime <= 0) {
+                totalTime = 0;
+                totalTimeEl.textContent = 0;
+                triggerFailureScreen();
+                return false;
+            }
+            return true;
+        }
+
+        function startSuddenSpawning() {
+            const config = roundConfigs[currentRound - 1];
+            
+            spawnLoopInterval = setInterval(() => {
+                if (dotsSpawnedInRound < config.dots) {
+                    // Check capacity including queued pending spawns
+                    if (activeDots.length + (isSpawningPending ? 1 : 0) < config.maxSimultaneous) {
+                        isSpawningPending = true;
+                        
+                        // Introduce staggered delay for 2nd / 3rd dots
+                        const staggerDelay = activeDots.length > 0 ? Math.floor(Math.random() * 250) + 200 : 0;
+                        
+                        const t = setTimeout(() => {
+                            isSpawningPending = false;
+                            if (dotsSpawnedInRound < config.dots) {
+                                spawnDot();
+                                dotsSpawnedInRound++;
+                            }
+                        }, staggerDelay);
+                        
+                        activeTimeouts.push(t);
+                    }
+                } else if (activeDots.length === 0 && dotsRemainingInRound <= 0) {
+                    clearInterval(spawnLoopInterval);
+                    nextRound();
+                }
+            }, 450 * config.speedMult);
+        }
+
+        function spawnDot() {
+            const padding = 70;
+            const x = Math.random() * (canvas.clientWidth - padding * 2) + padding;
+            const y = Math.random() * (canvas.clientHeight - padding * 2) + padding;
+
+            const dot = document.createElement('div');
+            dot.className = 'dot';
+            dot.style.left = `${x}px`;
+            dot.style.top = `${y}px`;
+
+            const diff = difficultySettings[diffSelect.value];
+            let duration = Math.max(0.4, diff.baseDuration * Math.pow(diff.scaling, currentRound - 1));
+
+            if (gameMode === 'sudden') {
+                const config = roundConfigs[currentRound - 1];
+                duration *= config.speedMult;
+            }
+
+            dot.style.animationDuration = `${duration}s, ${duration}s`;
+            
+            const dotData = { element: dot, isShrinking: false, isHandled: false };
+            activeDots.push(dotData);
+
+            dot.addEventListener('animationend', (e) => {
+                if (e.animationName === 'expand' && !dotData.isHandled) {
+                    handleDotMaxOut(dotData);
+                }
+            });
+
+            dot.addEventListener('mousedown', (e) => {
+                e.stopPropagation();
+                if (dotData.isHandled) return;
+
+                if (!dotData.isShrinking) {
+                    dotData.isHandled = true;
+                    playSound('hit');
+                    
+                    if (gameMode === 'sudden') {
+                        totalTime += 100;
+                    } else {
+                        const reactionTime = Math.round(performance.now() - dotData.startTime);
+                        totalTime += reactionTime;
+                    }
+
+                    removeDot(dotData);
+                } else {
+                    dotData.isHandled = true;
+                    playSound('hit');
+                    
+                    const liveSize = Math.round(dot.getBoundingClientRect().width);
+                    totalTime += liveSize;
+
+                    canvas.classList.remove('shrink-blur');
+                    removeDot(dotData);
+                }
+            });
+
+            canvas.appendChild(dot);
+            dotData.startTime = performance.now();
+        }
+
+        function handleDotMaxOut(dotData) {
+            const isExplosion = Math.random() < 0.5;
+
+            if (isExplosion) {
+                dotData.isHandled = true;
+                totalTime -= gameMode === 'sudden' ? 500 : -3000;
+                totalTimeEl.textContent = totalTime;
+
+                playSound('explode');
+                dotData.element.classList.add('exploding');
+
+                const x = parseFloat(dotData.element.style.left);
+                const y = parseFloat(dotData.element.style.top);
+                const numParticles = 8;
+                const distance = 120;
+
+                for (let i = 0; i < numParticles; i++) {
+                    const angle = (i / numParticles) * Math.PI * 2;
+                    const p = document.createElement('div');
+                    p.className = 'particle';
+                    p.style.left = `${x}px`;
+                    p.style.top = `${y}px`;
+                    p.style.setProperty('--dx', `${Math.cos(angle) * distance}px`);
+                    p.style.setProperty('--dy', `${Math.sin(angle) * distance}px`);
+                    canvas.appendChild(p);
+
+                    const t = setTimeout(() => p.remove(), 500);
+                    activeTimeouts.push(t);
+                }
+
+                const t = setTimeout(() => {
+                    removeDot(dotData);
+                }, 500);
+                activeTimeouts.push(t);
+
+            } else {
+                dotData.isShrinking = true;
+                playSound('shrink');
+                dotData.element.classList.add('shrinking');
+                canvas.classList.add('shrink-blur');
+
+                const t = setTimeout(() => {
+                    if (!dotData.isHandled) {
+                        dotData.isHandled = true;
+                        if (gameMode === 'sudden') {
+                            totalTime -= 400;
+                            checkScoreSafety();
+                        }
+                        canvas.classList.remove('shrink-blur');
+                        removeDot(dotData);
+                    }
+                }, 1200);
+                activeTimeouts.push(t);
+            }
+
+            checkScoreSafety();
+        }
+
+        function removeDot(dotData) {
+            dotData.element.remove();
+            activeDots = activeDots.filter(d => d !== dotData);
+            
+            dotsRemainingInRound = Math.max(0, dotsRemainingInRound - 1);
+            dotsLeftEl.textContent = dotsRemainingInRound;
+
+            totalTimeEl.textContent = totalTime;
+
+            if (!checkScoreSafety()) return;
+
+            if (gameMode === 'normal') {
+                nextRound();
+            } else if (dotsRemainingInRound <= 0 && activeDots.length === 0 && dotsSpawnedInRound >= roundConfigs[currentRound - 1].dots) {
+                if (spawnLoopInterval) clearInterval(spawnLoopInterval);
+                nextRound();
+            }
+        }
+
+        canvas.addEventListener('mousedown', () => {
+            if (overlay.style.display !== 'none' || activeDots.length === 0) return;
+
+            playSound('miss');
+            totalTime -= gameMode === 'sudden' ? 200 : -1000;
+            totalTimeEl.textContent = totalTime;
+
+            canvas.classList.add('penalty');
+            const t = setTimeout(() => canvas.classList.remove('penalty'), 200);
+            activeTimeouts.push(t);
+
+            checkScoreSafety();
+        });
+
+        function clearCanvas() {
+            if (spawnLoopInterval) clearInterval(spawnLoopInterval);
+            activeTimeouts.forEach(t => clearTimeout(t));
+            activeTimeouts = [];
+            
+            activeDots.forEach(d => d.element.remove());
+            activeDots = [];
+            isSpawningPending = false;
+            document.querySelectorAll('.particle').forEach(p => p.remove());
+        }
+
+        function endGame(passed) {
+            overlay.style.display = 'flex';
+            canvas.classList.remove('shrink-blur');
+
+            if (!passed) {
+                titleEl.textContent = "SUDDEN DEATH FAILED!";
+                descEl.innerHTML = `You ran out of score cushion in Round <strong>${currentRound}</strong>.`;
+            } else {
+                titleEl.textContent = "VICTORY!";
+                descEl.innerHTML = `Final Score: <strong>${totalTime} ms</strong>`;
+            }
+
+            startBtn.textContent = "Standard Game";
+
+            const scores = getLeaderboard();
+            const qualifies = scores.length < 5 || totalTime > (scores[scores.length - 1]?.score || 0);
+
+            if (qualifies && passed) {
+                initialsGroup.style.display = 'flex';
+                saveBtn.style.display = 'inline-flex';
+            } else {
+                initialsGroup.style.display = 'none';
+                saveBtn.style.display = 'none';
+            }
+        }
+
+        function toggleDarkMode() {
+            document.body.classList.toggle('dark-mode');
+        }
+
+        updateLeaderboardUI();
+    </script>
 </body>
 </html>
